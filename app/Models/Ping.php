@@ -38,7 +38,7 @@ class Ping extends Model
      */
     public function prunable(): Builder
     {
-        return static::where('created_at', '<=', now()->subDay());
+        return static::query()->where('created_at', '<=', now()->subDay());
     }
 
     /**

@@ -33,6 +33,14 @@ class BackgroundDemoTest extends TestCase
                 ->has('pings', 1));
     }
 
+    public function test_users_who_have_not_confirmed_their_email_can_use_the_demo()
+    {
+        $user = User::factory()->unverified()->create();
+
+        $this->actingAs($user)->get(route('background-demo'))->assertOk();
+        $this->actingAs($user)->post(route('background-demo.ping'))->assertRedirect(route('background-demo'));
+    }
+
     public function test_the_button_queues_a_record_ping_job()
     {
         Queue::fake();
