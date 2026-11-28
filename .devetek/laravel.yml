@@ -1,24 +1,26 @@
-# DRAFT for the upcoming dPanel Laravel preset.
+# dPanel application definition for this repository (the Laravel preset).
 #
-# This file is not used by today's deployments: dPanel only reads a
-# definition file that you pick for an application. The schema below follows
-# the planned preset (build, release, run, processes, post_deploy and
-# health_check) and may change before the preset ships.
+# dPanel recognises Laravel by the `artisan` file and proposes the same
+# settings in the web wizard and in Ask dPanel. To use this file instead, pick
+# `.devetek/laravel.yml` as the application's definition, or run
+# `dnocs application deploy --definition .devetek/laravel.yml`.
 #
-# Today, use the scripts directly instead (see README.md):
-#   build:   scripts/build.sh
-#   release: scripts/release.sh
-#   run:     scripts/start.sh
-version: v0.0.1-alpha.0
-
+# Not in this file, on purpose:
+#   - APP_KEY: dPanel creates it for every Laravel application and keeps it.
+#   - APP_URL and DB_*: they depend on your domain and database. Add them as
+#     Runtime variables (DB_PASSWORD as a secret).
+#
+# Server modules this needs: PHP 8.4, Node.js 22 and FrankenPHP.
 setup:
-    preset: laravel
-    runtimes:
-        - name: php
-          version: '8.4'
-        - name: node
+    framework: laravel
+    language:
+        name: php
+        version: '8.4'
+    languages:
+        - name: nodejs
           version: '22'
 
+# Build variables only: no APP_KEY, database or .env is needed here.
 build:
     target:
         machine:
@@ -28,49 +30,66 @@ build:
                   command:
                       - bash scripts/build.sh
 
-# Runs once per deploy with the runtime variables (APP_KEY, DB_*), after the
-# build and before the new version starts. If a command fails, the previous
-# version keeps serving.
+# Runs once per deploy with the Runtime variables, after the build and before
+# the new version starts. If a command fails, the running version keeps
+# serving. scripts/release.sh links storage, migrates (skip with
+# DPANEL_RUN_MIGRATIONS=false) and caches the configuration.
 release:
+    enabled: true
     commands:
-        - php artisan storage:link --force
-        # Skipped when DPANEL_RUN_MIGRATIONS=false.
-        - php artisan migrate --force --isolated
-        - php artisan optimize
+        - bash scripts/release.sh
+    timeout: 15m
 
+# The web process: Laravel Octane on FrankenPHP, on $PORT.
 run:
-    name: web
+    name: laravel
     description: Laravel Octane (FrankenPHP)
     command: bash scripts/start.sh
+    # Required by the health check. dPanel moves the application to a free
+    # port on the first deploy when another service holds this one.
+    port: 8000
+    environment:
+        - key: APP_ENV
+          value: production
+        - key: APP_DEBUG
+          value: 'false'
+        - key: APP_HOST
+          value: 127.0.0.1
+        - key: LOG_CHANNEL
+          value: stderr
+        - key: OCTANE_SERVER
+          value: frankenphp
+        - key: QUEUE_CONNECTION
+          value: database
+        - key: SESSION_DRIVER
+          value: database
+        - key: CACHE_STORE
+          value: database
 
+# Restarts the queue worker and the scheduler with the new code.
+post_deploy:
+    commands:
+        - php artisan reload
+
+# The demo at /background-demo needs both. Remove an entry you do not use:
+# each one uses memory.
 processes:
     - name: worker
-      description: Queue worker
+      type: service
       command: bash scripts/worker.sh
-      enabled: false
+      instances: 1
     - name: scheduler
-      description: Laravel scheduler, every minute
+      type: schedule
       command: php artisan schedule:run --no-interaction
-      schedule: '* * * * *'
-      enabled: false
-
-post_deploy:
-    - php artisan reload
 
 health_check:
     path: /up
-    timeout: 30s
+    expected_status: 200
+    timeout: 5s
+    retries: 10
 
-environment:
-    - key: APP_ENV
-      value: production
-    - key: APP_DEBUG
-      value: 'false'
-    - key: LOG_CHANNEL
-      value: stderr
-    - key: QUEUE_CONNECTION
-      value: database
-    - key: SESSION_DRIVER
-      value: database
-    - key: CACHE_STORE
-      value: database
+# Optional php.ini settings, for example for larger uploads:
+# php_ini:
+#     memory_limit: 512M
+#     upload_max_filesize: 100M
+#     post_max_size: 100M
