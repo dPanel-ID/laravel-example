@@ -1,11 +1,19 @@
 <?php
 
+use App\Http\Controllers\BackgroundDemoController;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'welcome')->name('home');
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::inertia('dashboard', 'dashboard')->name('dashboard');
+
+    // Queue and scheduler demo (see App\Jobs\RecordPing and routes/console.php).
+    Route::get('background-demo', [BackgroundDemoController::class, 'show'])
+        ->name('background-demo');
+    Route::post('background-demo/ping', [BackgroundDemoController::class, 'store'])
+        ->middleware('throttle:10,1')
+        ->name('background-demo.ping');
 });
 
 require __DIR__.'/settings.php';
