@@ -46,24 +46,22 @@ In short:
    `artisan` file) and fills in the **Laravel preset**: runtimes, build,
    release, start command, health check and production variables. Check it and
    change what you need.
-3. Add the **Runtime variables** that depend on your setup:
+3. In the **Environment** step, press **Create database**: dPanel creates the
+   database and its user on your server and writes `DB_CONNECTION`,
+   `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME` and `DB_PASSWORD` into
+   the **Runtime variables** (with Redis installed, **Connect Redis** does the
+   same for `REDIS_*`). Then add your address:
 
     ```dotenv
     APP_URL=https://your-domain.example
-
-    DB_CONNECTION=pgsql       # or mariadb
-    DB_HOST=127.0.0.1
-    DB_PORT=5432              # 3306 for MariaDB
-    DB_DATABASE=laravel
-    DB_USERNAME=laravel
-    DB_PASSWORD=change-me     # mark it as a secret
     ```
 
     You do not set `APP_KEY`: dPanel creates it and keeps it.
     `.env.example` lists every option with a short explanation.
 
 4. Turn on the **queue worker** and the **scheduler** if you want the
-   `/background-demo` page to work (see below).
+   `/background-demo` page to work (see below). Any signed-in user can open
+   it, also before confirming their email address.
 5. Deploy, then add a load balancer with HTTPS and open `https://your-domain/up`.
 
 ### The definition file
@@ -105,14 +103,14 @@ you can.
 
 ### Start script options
 
-| Variable                     | Default                 | Meaning                                                                                                                                                                                                                                                    |
-| ---------------------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `PORT`                       | `APP_PORT`, then `8000` | Port to listen on.                                                                                                                                                                                                                                         |
-| `APP_HOST`                   | `0.0.0.0`               | Address to listen on.                                                                                                                                                                                                                                      |
-| `OCTANE_WORKERS`             | `auto`                  | Number of Octane workers.                                                                                                                                                                                                                                  |
-| `OCTANE_MAX_REQUESTS`        | `500`                   | Restart a worker after this many requests.                                                                                                                                                                                                                 |
+| Variable                     | Default                 | Meaning                                                                                                                                                                                                                                                                                                                                                           |
+| ---------------------------- | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PORT`                       | `APP_PORT`, then `8000` | Port to listen on.                                                                                                                                                                                                                                                                                                                                                |
+| `APP_HOST`                   | `0.0.0.0`               | Address to listen on.                                                                                                                                                                                                                                                                                                                                             |
+| `OCTANE_WORKERS`             | `auto`                  | Number of Octane workers.                                                                                                                                                                                                                                                                                                                                         |
+| `OCTANE_MAX_REQUESTS`        | `500`                   | Restart a worker after this many requests.                                                                                                                                                                                                                                                                                                                        |
 | `OCTANE_DISABLE_CADDY_ADMIN` | `false`                 | Optional. `true` starts FrankenPHP with `config/caddyfiles/frankenphp.admin-off.Caddyfile`, which turns off Caddy's admin port 2019. dPanel's gateway no longer uses that port, so you do not need it; it is harmless to keep. Use it only when something else on the server uses port 2019, and then restart the service instead of `php artisan octane:reload`. |
-| `OCTANE_CADDYFILE`           | none                    | Path to your own Caddyfile.                                                                                                                                                                                                                                |
+| `OCTANE_CADDYFILE`           | none                    | Path to your own Caddyfile.                                                                                                                                                                                                                                                                                                                                       |
 
 ## Queue worker and scheduler
 
