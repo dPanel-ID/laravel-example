@@ -1,0 +1,76 @@
+# DRAFT for the upcoming dPanel Laravel preset.
+#
+# This file is not used by today's deployments: dPanel only reads a
+# definition file that you pick for an application. The schema below follows
+# the planned preset (build, release, run, processes, post_deploy and
+# health_check) and may change before the preset ships.
+#
+# Today, use the scripts directly instead (see README.md):
+#   build:   scripts/build.sh
+#   release: scripts/release.sh
+#   run:     scripts/start.sh
+version: v0.0.1-alpha.0
+
+setup:
+    preset: laravel
+    runtimes:
+        - name: php
+          version: '8.4'
+        - name: node
+          version: '22'
+
+build:
+    target:
+        machine:
+            workdir: .
+            steps:
+                - name: Install dependencies and build assets
+                  command:
+                      - bash scripts/build.sh
+
+# Runs once per deploy with the runtime variables (APP_KEY, DB_*), after the
+# build and before the new version starts. If a command fails, the previous
+# version keeps serving.
+release:
+    commands:
+        - php artisan storage:link --force
+        # Skipped when DPANEL_RUN_MIGRATIONS=false.
+        - php artisan migrate --force --isolated
+        - php artisan optimize
+
+run:
+    name: web
+    description: Laravel Octane (FrankenPHP)
+    command: bash scripts/start.sh
+
+processes:
+    - name: worker
+      description: Queue worker
+      command: bash scripts/worker.sh
+      enabled: false
+    - name: scheduler
+      description: Laravel scheduler, every minute
+      command: php artisan schedule:run --no-interaction
+      schedule: '* * * * *'
+      enabled: false
+
+post_deploy:
+    - php artisan reload
+
+health_check:
+    path: /up
+    timeout: 30s
+
+environment:
+    - key: APP_ENV
+      value: production
+    - key: APP_DEBUG
+      value: 'false'
+    - key: LOG_CHANNEL
+      value: stderr
+    - key: QUEUE_CONNECTION
+      value: database
+    - key: SESSION_DRIVER
+      value: database
+    - key: CACHE_STORE
+      value: database
