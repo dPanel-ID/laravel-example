@@ -40,23 +40,15 @@ Follow the step-by-step tutorial:
 In short:
 
 1. Create a server (or connect your own) and add a **PostgreSQL** or
-   **MariaDB** database.
-2. Create an application from this repository and choose **PHP** and
-   **Node.js** as runtimes.
-3. Set the commands:
-
-    | Step    | Command              |
-    | ------- | -------------------- |
-    | Build   | `scripts/build.sh`   |
-    | Release | `scripts/release.sh` |
-    | Run     | `scripts/start.sh`   |
-
-4. Add the **Runtime variables**:
+   **MariaDB** database, plus the **PHP**, **Node.js** and **FrankenPHP**
+   modules.
+2. Create an application from this repository. dPanel recognises Laravel (the
+   `artisan` file) and fills in the **Laravel preset**: runtimes, build,
+   release, start command, health check and production variables. Check it and
+   change what you need.
+3. Add the **Runtime variables** that depend on your setup:
 
     ```dotenv
-    APP_ENV=production
-    APP_DEBUG=false
-    APP_KEY=base64:...        # generate with: php artisan key:generate --show
     APP_URL=https://your-domain.example
 
     DB_CONNECTION=pgsql       # or mariadb
@@ -64,20 +56,27 @@ In short:
     DB_PORT=5432              # 3306 for MariaDB
     DB_DATABASE=laravel
     DB_USERNAME=laravel
-    DB_PASSWORD=change-me
+    DB_PASSWORD=change-me     # mark it as a secret
     ```
 
+    You do not set `APP_KEY`: dPanel creates it and keeps it.
     `.env.example` lists every option with a short explanation.
 
+4. Turn on the **queue worker** and the **scheduler** if you want the
+   `/background-demo` page to work (see below).
 5. Deploy, then add a load balancer with HTTPS and open `https://your-domain/up`.
-6. Optional: add the **queue worker** and the **scheduler** (see below).
 
-### Upcoming: dPanel Laravel preset
+### The definition file
 
-`.devetek/laravel.yml` is a **draft** definition for the upcoming dPanel
-Laravel preset (build, release, processes, health check). Today's deploys do
-not read it, and its format may still change. Until the preset is released,
-use the commands in the table above.
+`.devetek/laravel.yml` is this repository's application definition, in the
+same format dPanel uses for the preset: `setup`, `build`, `release`, `run`,
+`post_deploy`, `processes` and `health_check` (and an optional `php_ini`). It
+uses the scripts below, and turns the worker and the scheduler on. Pick it as
+the application's definition to use it as it is, or deploy with:
+
+```bash
+dnocs application deploy --definition .devetek/laravel.yml
+```
 
 ## What each script does
 
@@ -112,7 +111,7 @@ you can.
 | `APP_HOST`                   | `0.0.0.0`               | Address to listen on.                                                                                                                                                                                                                                      |
 | `OCTANE_WORKERS`             | `auto`                  | Number of Octane workers.                                                                                                                                                                                                                                  |
 | `OCTANE_MAX_REQUESTS`        | `500`                   | Restart a worker after this many requests.                                                                                                                                                                                                                 |
-| `OCTANE_DISABLE_CADDY_ADMIN` | `false`                 | `true` starts FrankenPHP with `config/caddyfiles/frankenphp.admin-off.Caddyfile`, which turns off Caddy's admin port. Use it when another Caddy on the server already uses port 2019. With it, restart the service instead of `php artisan octane:reload`. |
+| `OCTANE_DISABLE_CADDY_ADMIN` | `false`                 | Optional. `true` starts FrankenPHP with `config/caddyfiles/frankenphp.admin-off.Caddyfile`, which turns off Caddy's admin port 2019. dPanel's gateway no longer uses that port, so you do not need it; it is harmless to keep. Use it only when something else on the server uses port 2019, and then restart the service instead of `php artisan octane:reload`. |
 | `OCTANE_CADDYFILE`           | none                    | Path to your own Caddyfile.                                                                                                                                                                                                                                |
 
 ## Queue worker and scheduler
@@ -121,10 +120,13 @@ The app uses the **database** queue driver by default, so it works without
 Redis. To use Redis instead, set `QUEUE_CONNECTION=redis` (and the `REDIS_*`
 variables).
 
-- **Worker:** run `scripts/worker.sh` as a second, long-running process next to
-  the web process. Without it, queued jobs wait in the `jobs` table forever.
-- **Scheduler:** run `php artisan schedule:run` (or `scripts/scheduler.sh`)
-  every minute, for example from cron:
+- **Worker:** on dPanel, turn on the **worker** process (`processes` in the
+  definition). Elsewhere, run `scripts/worker.sh` as a second, long-running
+  process next to the web process. Without it, queued jobs wait in the `jobs`
+  table forever.
+- **Scheduler:** on dPanel, turn on the **scheduler** process (type
+  `schedule`, every minute). Elsewhere, run `php artisan schedule:run` (or
+  `scripts/scheduler.sh`) every minute, for example from cron:
 
     ```cron
     * * * * * cd /path/to/app && php artisan schedule:run >> /dev/null 2>&1
@@ -174,10 +176,13 @@ Run the tests with `php artisan test`.
 
 ### "No application encryption key has been specified" or the release says `APP_KEY is not set`
 
-Set `APP_KEY` in the Runtime variables. Create a key with
-`php artisan key:generate --show` and paste the whole value, including
-`base64:`. Keep the same key forever: changing it logs everyone out and makes
-encrypted data unreadable.
+dPanel creates `APP_KEY` for Laravel applications and gives it to every
+deploy. If you still see this, the application is not marked as Laravel (it
+was created before the preset): set its framework to Laravel and deploy again,
+or set your own `APP_KEY` as a secret Runtime variable
+(`php artisan key:generate --show`, the whole value including `base64:`).
+Keep the same key forever: changing it logs everyone out and makes encrypted
+data unreadable.
 
 ### "Vite manifest not found at public/build/manifest.json"
 
@@ -214,8 +219,8 @@ not in `storage/logs/laravel.log`. PHP errors also go to stderr.
 
 ### Jobs stay queued
 
-The worker is not running. Start `scripts/worker.sh` as a process and check its
-log. Failed jobs are listed with `php artisan queue:failed`.
+The worker is not running. Turn on the **worker** process (it runs
+`scripts/worker.sh`) and check its log. Failed jobs are listed with `php artisan queue:failed`.
 
 ### Config changes do not apply
 
